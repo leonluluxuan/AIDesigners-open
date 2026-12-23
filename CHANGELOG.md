@@ -4,6 +4,16 @@ All notable changes to this repository are recorded here.
 
 The format follows the principles of [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version numbers describe the public repository and workflow contract, not the private hosted service.
 
+## Unreleased
+
+- Add runtime capability lookup, four script presets, discovery, Pro operations, Lite copy compilation, project and asset tools, canvas video and reference image transfer.
+- Verify workflow arguments before dispatch and cover client routes with local stdio integration tests.
+
+- Write commands report the idempotency key before sending the request. SDK and MCP errors include the key used for the attempted write.
+- Authenticated requests require HTTPS or loopback HTTP with a test key, have configurable deadlines, and reject redirects. CLI image downloads are streamed with a 40 MiB limit.
+- The mock now rejects unknown routes and supports direct upload renewal. Conformance tests exercise the compiled CLI, SDK, and stdio MCP.
+- Updated the locked Hono and Hono Node server security fixes.
+
 ## [0.1.0] - 2026-11-03
 
 ### Added
