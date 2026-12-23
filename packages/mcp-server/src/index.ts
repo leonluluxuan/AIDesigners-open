@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { AIDesignerApiError, AIDesignerClient, resolveIdempotencyKey } from "@aidesigner/api-client";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
+import { projectSchema, workflowTools } from "./workflows.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -27,6 +29,45 @@ const post = (path: string, input: JsonObject) => client.request("POST", path, {
 const patch = (path: string, input: JsonObject) => client.request("PATCH", path, { body: body(input, ["idempotencyKey"]), idempotencyKey: idempotency(input) });
 
 const tools: ToolDefinition[] = [
+  ...workflowTools(client),
+  {
+    name: "image_upload_reference",
+    description: "Upload a small approved image for ordinary image or canvas generation. Use CLI image upload for larger files. Never pass local paths.",
+    inputSchema: objectSchema({
+      mimeType: { type: "string", enum: ["image/png", "image/jpeg", "image/webp", "image/gif"] },
+      data: { type: "string", minLength: 4, maxLength: 1398104, description: "Raw base64 up to 1 MiB decoded." }
+    }, ["mimeType", "data"]),
+    call: (input) => {
+      const data = Buffer.from(String(input.data), "base64");
+      if (data.length > 1024 * 1024 || data.toString("base64") !== input.data) throw new Error("Use valid padded base64 up to 1 MiB.");
+      const type = String(input.mimeType);
+      return client.uploadImageReference(new Blob([data], { type }), "reference." + type.slice(6));
+    }
+  },
+  {
+    name: "image_download",
+    description: "Fetch one completed image inline for review (up to 4 MiB). For larger originals use CLI image download.",
+    inputSchema: objectSchema({ taskId: string("Image task ID."), index: { type: "integer", minimum: 0, maximum: 7 } }, ["taskId"]),
+    call: async (input) => {
+      const response = await client.downloadImage(String(input.taskId), Number(input.index ?? 0));
+      const mimeType = response.headers.get("content-type")?.split(";")[0] ?? "";
+      if (!response.body || !/^image\/(png|webp|jpeg|gif)$/.test(mimeType)) throw new Error("Expected a supported image.");
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let bytes = 0;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > 4 * 1024 * 1024) {
+          await reader.cancel();
+          throw new Error("Use CLI image download for files over 4 MiB.");
+        }
+        chunks.push(value);
+      }
+      return { type: "image" as const, mimeType, data: Buffer.concat(chunks).toString("base64") };
+    }
+  },
   {
     name: "account_get",
     description: "Read the current AIDesigner account balance and generation capabilities.",
@@ -66,8 +107,8 @@ const tools: ToolDefinition[] = [
   },
   {
     name: "video_create_project",
-    description: "Create a video-remake or one-click video project. This starts a multi-stage workflow and does not synchronously generate the final video.",
-    inputSchema: objectSchema({ project: { type: "object", additionalProperties: true }, idempotencyKey: string("Stable retry key.") }, ["project"]),
+    description: "Create a remake or one-click project. Read workflow_capabilities for models and matching creativeType. Use scriptPreset version 1 and two ordered steps for follow_steps.",
+    inputSchema: objectSchema({ project: projectSchema, idempotencyKey: string("Stable retry key.") }, ["project"]),
     call: (input) => client.createVideoProject(input.project, idempotency(input)),
   },
   {
@@ -96,14 +137,14 @@ const tools: ToolDefinition[] = [
   },
   {
     name: "video_create_source_frames",
-    description: "Start exact source-frame-sheet extraction for a project or unit.",
-    inputSchema: objectSchema({ projectId: string("Video project ID."), unitId: string("Optional timeline unit ID."), idempotencyKey: string("Stable retry key.") }, ["projectId"]),
+    description: "Extract source frames for the project. Use force only for an intentional rebuild.",
+    inputSchema: objectSchema({ projectId: string("Video project ID."), force: { type: "boolean" }, idempotencyKey: string("Stable retry key.") }, ["projectId"]),
     call: (input) => post(`video/projects/${encodeURIComponent(String(input.projectId))}/source-frame-sheet`, body(input, ["projectId"])),
   },
   {
     name: "video_generate_grids",
     description: "Generate storyboard grids from confirmed source evidence and reference roles.",
-    inputSchema: objectSchema({ variantId: string("Video variant ID."), unitId: string("Optional timeline unit ID."), force: { type: "boolean" }, idempotencyKey: string("Stable retry key.") }, ["variantId"]),
+    inputSchema: objectSchema({ variantId: string("Video variant ID."), unitId: string("Optional timeline unit ID."), imageModel: string("Storyboard model from workflow_capabilities."), force: { type: "boolean" }, idempotencyKey: string("Stable retry key.") }, ["variantId"]),
     call: (input) => post(`video/variants/${encodeURIComponent(String(input.variantId))}/grids`, body(input, ["variantId"])),
   },
   {
@@ -171,6 +212,8 @@ const tools: ToolDefinition[] = [
   },
 ];
 
+const validator = new AjvJsonSchemaValidator();
+const validators = new Map(tools.map(tool => [tool.name, validator.getValidator(tool.inputSchema as Parameters<typeof validator.getValidator>[0])]));
 const server = new Server({ name: "aidesigner", version: "0.1.0" }, { capabilities: { tools: {} } });
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
@@ -183,6 +226,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const input = { ...request.params.arguments } as JsonObject;
   let key: string | undefined;
   try {
+    const validation = validators.get(tool.name)!(input);
+    if (!validation.valid) throw new Error(validation.errorMessage);
     if ("idempotencyKey" in tool.inputSchema.properties) {
       const requestedKey = input.idempotencyKey;
       if (requestedKey !== undefined && typeof requestedKey !== "string") throw new Error("idempotencyKey must be a string.");
@@ -190,6 +235,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       input.idempotencyKey = key;
     }
     const result = await tool.call(input);
+    if (tool.name === "image_download") return { content: [result as { type: "image"; mimeType: string; data: string }] };
     return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
   } catch (error) {
     const payload = error instanceof AIDesignerApiError

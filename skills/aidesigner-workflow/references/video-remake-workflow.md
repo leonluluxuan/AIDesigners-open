@@ -1,4 +1,4 @@
-# Video remake workflow
+# Lite video remake workflow
 
 ## Required state machine
 
@@ -8,7 +8,7 @@
 3. analyze source and build evidence
 4. divide 0..duration into continuous timeline units
 5. extract exact source-frame sheets
-6. generate storyboard grids
+6. compile required copy with video_compile_copy and generate storyboard grids
 7. review or edit copy without silently changing locked visuals
 8. confirm a variant revision
 9. submit final video jobs

@@ -4,7 +4,18 @@
 
 | Tool | Result |
 |---|---|
-| `account_get` | credits and capability summary |
+| `account_get` | membership and credits |
+| `workflow_capabilities` | available image and video models, templates, ecommerce, Pro and discovery options |
+| `image_upload_reference` | signed reference for ordinary image or canvas requests |
+| `image_download` | inline image content for review |
+| `video_list_projects`, `ecommerce_list_projects` | recent projects |
+| `video_update_project`, `video_update_settings` | draft fields or variant settings |
+| `video_compile_copy` | Lite copy compilation or regeneration |
+| `video_discover`, `video_discovery_status` | approved TikTok Shop search and results |
+| `video_depth_capture`, `video_clone_pro` | standalone capture or copied Pro draft |
+| `video_pro_prepare`, `video_pro_update_copy`, `video_pro_generate` | Pro workflow |
+| `canvas_video_generate`, `canvas_video_status` | canvas video submission and polling |
+| `asset_download`, `asset_delete` | temporary download link or explicitly approved deletion |
 | `image_generate` | submitted image task IDs |
 | `image_status` | status, progress, public result URLs |
 | `asset_upload_init` | direct-upload URL, signature deadline, and required headers, or current asset status |

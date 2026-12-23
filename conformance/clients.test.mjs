@@ -245,3 +245,100 @@ test("CLI bounds streamed downloads, cleans temporary files and preserves existi
   assert.equal(await readFile(output, "utf8"), "original");
   assert.deepEqual(await readdir(directory), ["existing.png"]);
 });
+
+test("stdio workflow catalog, templates, Pro, discovery and downloads match hosted routes", async (t) => {
+  const requests = [];
+  const url = await localServer(t, async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    requests.push([req.method, req.url, raw ? JSON.parse(raw) : undefined, req.headers["idempotency-key"]]);
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+  });
+  const mcp = new Client({ name: "workflow-conformance", version: "1" });
+  t.after(() => mcp.close());
+  await mcp.connect(new StdioClientTransport({
+    command: process.execPath, args: ["packages/mcp-server/dist/index.js"], cwd: root, env: clientEnv(url)
+  }));
+  const { tools } = await mcp.listTools();
+  const names = new Set(tools.map(tool => tool.name));
+  assert.equal(names.size, tools.length);
+  const { operations } = await import("../packages/api-client/dist/index.js");
+  for (const name of Object.keys(operations)) assert.ok(names.has(name), name);
+  const runTool = (name, args) => mcp.callTool({ name, arguments: args });
+  const idempotencyKey = "operation-123456";
+  const cases = [
+    ["workflow_capabilities", {}, "GET", "capabilities"],
+    ["video_list_projects", {}, "GET", "video/projects"],
+    ["ecommerce_list_projects", {}, "GET", "ecommerce/projects"],
+    ["video_discovery_status", { jobId: "j" }, "GET", "video/discovery-jobs/j"],
+    ["video_discover", { mode: "keyword", market: "US", keyword: "mug", confirmed: true, pricingVersion: "v1" },
+      "POST", "video/discovery-jobs", { mode: "keyword", market: "US", keyword: "mug", pricingVersion: "v1" }],
+    ["video_compile_copy", { projectId: "p", regenerate: true }, "POST", "video/projects/p/compile-copy", { regenerate: true }],
+    ["video_update_project", { projectId: "p", changes: { scriptPreset: null } }, "PATCH", "video/projects/p", { scriptPreset: null }],
+    ["video_update_settings", { variantId: "v", expectedVersion: 2, subtitleMode: "off" }, "PATCH", "video/variants/v", { expectedVersion: 2, subtitleMode: "off" }],
+    ["video_clone_pro", { projectId: "p" }, "POST", "video/projects/p/clone-pro", {}],
+    ["video_depth_capture", { projectId: "p" }, "POST", "video/projects/p/depth-capture", {}],
+    ["video_pro_prepare", { projectId: "p", rewriteSourceCopy: false }, "POST", "video/projects/p/pro-prepare", { rewriteSourceCopy: false }],
+    ["job_status", { jobType: "pro-preparation", jobId: "prep" }, "GET", "video/pro-preparations/prep"],
+    ["video_pro_update_copy", { preparationId: "prep", rewrittenScript: "Hi" }, "PATCH", "video/pro-preparations/prep", { rewrittenScript: "Hi" }],
+    ["video_pro_generate", { preparationId: "prep", modelId: "model", confirmed: true }, "POST", "video/pro-preparations/prep/videos", { modelId: "model" }],
+    ["canvas_video_generate", { prompt: "A mug", modelId: "m", duration: 5, confirmed: true }, "POST", "canvas/video-jobs", { prompt: "A mug", modelId: "m", duration: 5 }],
+    ["canvas_video_status", { jobId: "j" }, "GET", "canvas/video-jobs/j"],
+    ["asset_download", { domain: "video", assetId: "a" }, "GET", "video/assets/a/download"],
+    ["asset_delete", { domain: "ecommerce", assetId: "a", confirmed: true }, "DELETE", "ecommerce/assets/a"],
+  ];
+  for (const [name, args, method, path, body] of cases) {
+    const result = await runTool(name, method === "GET" ? args : { ...args, idempotencyKey });
+    assert.ok(!result.isError, name + JSON.stringify(result.content));
+    assert.deepEqual(requests.pop(), [method, "/api/agent/v1/" + path, body, method === "GET" ? undefined : idempotencyKey]);
+  }
+  for (const [id, creativeType] of [["detail_trace", "closeup"], ["one_moment", "usage"], ["follow_steps", "usage"], ["show_one_reason", "spoken"]]) {
+    const scriptPreset = { version: 1, id };
+    if (id === "follow_steps") scriptPreset.steps = ["Open", "Pour"];
+    const project = { creationMode: "one_click", creativeType, scriptPreset };
+    assert.ok(!(await runTool("video_create_project", { project, idempotencyKey })).isError);
+    assert.deepEqual(requests.pop()[2], project);
+  }
+  assert.ok((await runTool("video_create_project", { project: { scriptPreset: { id: "follow_steps", version: 1 } } })).isError);
+  assert.ok((await runTool("video_pro_generate", { preparationId: "p", modelId: "m" })).isError);
+  assert.ok((await runTool("asset_download", { domain: "video", assetId: ".." })).isError);
+  assert.deepEqual(requests, []);
+  const result = await cli(["workflow", "workflow_capabilities"], { AIDESIGNER_BASE_URL: url });
+  assert.equal(JSON.parse(result.stdout).ok, true);
+});
+
+test("reference image transfer uses multipart and bounded MCP image content", async (t) => {
+  let uploaded;
+  const url = await localServer(t, async (req, res) => {
+    if (req.url === "/api/agent/v1/assets/images" && req.method === "POST") {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      uploaded = { type: req.headers["content-type"], raw };
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ imageUrl: "https://example.invalid/ref" }));
+    }
+    if (req.url === "/api/agent/v1/images/task/download?index=0") {
+      res.writeHead(200, { "Content-Type": "image/png" });
+      return res.end("fixture");
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  const client = new Client({ name: "image-test", version: "1" });
+  t.after(() => client.close());
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: ["packages/mcp-server/dist/index.js"], cwd: root, env: clientEnv(url)
+  }));
+  const data = Buffer.from("fixture").toString("base64");
+  const result = await client.callTool({ name: "image_upload_reference", arguments: { data, mimeType: "image/png" } });
+  assert.ok(!result.isError);
+  assert.match(uploaded.type, /^multipart\/form-data/);
+  assert.match(uploaded.raw, /name="file"/);
+  assert.match(uploaded.raw, /fixture/);
+  const downloaded = await client.callTool({ name: "image_download", arguments: { taskId: "task" } });
+  assert.deepEqual(downloaded.content[0], { type: "image", mimeType: "image/png", data });
+  const contract = await readFile(join(root, "skills/aidesigner-workflow/references/tool-contract.md"), "utf8");
+  const { tools } = await client.listTools();
+  for (const { name } of tools) assert.ok(contract.includes("`" + name + "`"), name + " missing from Skill");
+});

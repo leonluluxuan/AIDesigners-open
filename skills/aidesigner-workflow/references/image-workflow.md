@@ -17,7 +17,7 @@ user intent → image type → reference roles → agent-authored generation pro
 
 ## Hosted execution
 
-Use `image_generate`, then poll `image_status`. Use an upload tool when a reference must first be placed in hosted storage. Download through the public result endpoint instead of reusing an upstream provider URL.
+Use `image_generate`, then poll `image_status`. Read imageModels from workflow_capabilities. Upload authorized base64 references up to 1 MiB with image_upload_reference, or use CLI image upload FILE --mime image/jpeg up to 20 MiB. Send the signed imageUrl in referenceImageUrls. Review inline with image_download up to 4 MiB, or use CLI image download for larger originals.
 
 ## Review
 

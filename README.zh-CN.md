@@ -13,6 +13,12 @@
 
 仓库不包含 AIDesigner 的生产环境私有 prompt、prompt compiler、供应商密钥、计费实现、数据库内部结构或托管编排代码。
 
+## 从现有项目开始
+
+按 [安装说明](README.md#run-the-local-mcp-server) 配置账号后，请先调用 `workflow_capabilities` 查看可用模型、四款脚本、Pro 开关和搜索费率。支持微距质感展示、生活场景种草、两步使用教程和 UGC 达人口播。生成与搜索使用账号积分。旧服务端可能尚未开放这些接口。
+
+例如可以让助手“先检查我的账号能用哪些模板，给旅行杯做两步教程。先展示步骤和费用，等我确认再生成”。详细参数参见[视频工作流](skills/aidesigner-workflow/references/video-projects.md)和[工具清单](skills/aidesigner-workflow/references/tool-contract.md)。
+
 ## 两种使用方式
 
 ### Hosted mode

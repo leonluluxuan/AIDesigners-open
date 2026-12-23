@@ -18,6 +18,12 @@ It intentionally does **not** contain AIDesigner's production prompt compilers, 
 - Independent-mode interfaces for teams that want to supply their own models, storage, and job system.
 - A local mock server and conformance tests for integration development.
 
+## Check hosted capabilities
+
+Run `node packages/cli/dist/index.js workflow workflow_capabilities` or use the MCP tool `workflow_capabilities`. Read the [hosted video guide](skills/aidesigner-workflow/references/video-projects.md) for one-click templates, discovery, Lite, Pro and canvas video. See the [tool contract](skills/aidesigner-workflow/references/tool-contract.md) for all MCP operations. Older servers can lack newer routes. Stop unsupported steps instead of retrying a paid action.
+
+The CLI lists shared operations with `help`. Use `workflow NAME --input args.json` or `client.workflow(name, args, operationKey)` for shared SDK operations. Use the existing image, video and ecommerce commands for the other actions.
+
 ## Execution modes
 
 ### Hosted mode

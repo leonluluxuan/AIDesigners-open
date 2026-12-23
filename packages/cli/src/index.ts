@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { createWriteStream } from "node:fs";
 import { mkdtemp, readFile, rename, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { AIDesignerApiError, AIDesignerClient, resolveIdempotencyKey } from "@aidesigner/api-client";
+import { AIDesignerApiError, AIDesignerClient, operations, type Operation, resolveIdempotencyKey } from "@aidesigner/api-client";
 
 const MAX_IMAGE_DOWNLOAD_BYTES = 40 * 1024 * 1024;
 
@@ -79,6 +79,8 @@ function help() {
 
 Usage:
   aidesigner account
+  aidesigner workflow NAME [--input args.json] [--idempotency KEY]
+  aidesigner image upload FILE --mime image/png
   aidesigner image generate --input request.json
   aidesigner image status TASK_ID
   aidesigner image download TASK_ID --index 0 --output image.png
@@ -91,6 +93,9 @@ Usage:
   aidesigner ecommerce get PROJECT_ID
   aidesigner ecommerce action ACTION ID [--input body.json]
   aidesigner request METHOD PATH [--input body.json]
+
+Workflow operations (same fields as MCP):
+  ${Object.keys(operations).join(", ")}
 
 Video actions:
   source-link, analyze, copy, source-frames, grids, confirm, generate,
@@ -111,7 +116,18 @@ async function main() {
   const client = new AIDesignerClient();
   let result: unknown;
 
-  if (domain === "account") result = await client.account();
+  if (domain === "workflow" && command && Object.hasOwn(operations, command)) {
+    const name = command as Operation;
+    const args = await input(flags);
+    if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("Expected a JSON object.");
+    result = await client.workflow(name, args as Record<string, unknown>, operations[name][0] === "GET" ? undefined : idempotency(flags));
+  }
+  else if (domain === "account") result = await client.account();
+  else if (domain === "image" && command === "upload" && id) {
+    const type = flags.mime;
+    if (typeof type !== "string" || !/^image\/(png|webp|jpeg|gif)$/.test(type)) throw new Error("Supply the image MIME type with --mime.");
+    result = await client.uploadImageReference(new Blob([await readFile(id)], { type }), basename(id));
+  }
   else if (domain === "image" && command === "generate") result = await client.generateImage(await input(flags) as Parameters<typeof client.generateImage>[0], idempotency(flags));
   else if (domain === "image" && command === "status" && id) result = await client.imageStatus(id);
   else if (domain === "image" && command === "download" && id) {

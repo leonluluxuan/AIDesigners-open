@@ -1,3 +1,5 @@
+import { operationRequest, type Operation } from "./operations.js";
+export { operations, type Operation } from "./operations.js";
 import type { AccountSummary, ImageGenerateInput } from "@aidesigner/workflow-types";
 
 export type ClientOptions = {
@@ -172,6 +174,13 @@ export class AIDesignerClient {
     return payload as T;
   }
 
+  workflow(name: Operation, input: Record<string, unknown> = {}, key?: string) {
+    const { method, path, body } = operationRequest(name, input);
+    if (method === "GET") return this.request(method, path);
+    const idempotencyKey = resolveIdempotencyKey(key ?? (typeof input.idempotencyKey === "string" ? input.idempotencyKey : undefined));
+    return this.request(method, path, { body, idempotencyKey });
+  }
+
   account() { return this.request<AccountSummary>("GET", "account"); }
   generateImage(input: ImageGenerateInput, idempotencyKey: string = crypto.randomUUID()) {
     return this.request("POST", "images/generate", { body: input, idempotencyKey });
@@ -198,6 +207,13 @@ export class AIDesignerClient {
 
   completeUpload(domain: UploadInput["domain"], assetId: string, idempotencyKey: string = crypto.randomUUID()) {
     return this.request("POST", `${domain}/assets/${encodeURIComponent(assetId)}/complete`, { body: {}, idempotencyKey });
+  }
+
+  uploadImageReference(file: Blob, filename: string) {
+    if (!file.size || file.size > 20 * 1024 * 1024) throw new Error("Reference image must be 1 byte to 20 MiB.");
+    const body = new FormData();
+    body.append("file", file, filename);
+    return this.request("POST", "assets/images", { body });
   }
 
   async downloadImage(taskId: string, index = 0, options: TransferOptions = {}) {
