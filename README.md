@@ -67,9 +67,10 @@ Build first, then run the compiled entrypoint from the repository root:
 ```bash
 export AIDESIGNER_API_KEY=aid_live_replace_me
 export AIDESIGNER_BASE_URL=https://aidesigners.art
+OPERATION_KEY="$(node -p 'crypto.randomUUID()')"
 
 node packages/cli/dist/index.js account
-node packages/cli/dist/index.js image generate --input examples/image-request.json
+node packages/cli/dist/index.js image generate --input examples/image-request.json --idempotency "$OPERATION_KEY"
 node packages/cli/dist/index.js image status TASK_ID
 node packages/cli/dist/index.js video create --input examples/video-remake-plan.json
 node packages/cli/dist/index.js ecommerce create --input examples/ecommerce-module-plan.json
@@ -82,6 +83,10 @@ node packages/cli/dist/index.js help
 ```
 
 The CLI prints JSON responses to stdout and uses non-zero exit codes for authentication, rate-limit, and request failures.
+
+Set `OPERATION_KEY` to a new UUID for each generation you intend to submit. If a write times out, run the same command with the same input and key. The CLI prints the key to stderr before sending the request, including when it chose the key for you. MCP calls use `idempotencyKey` and return it with request errors. SDK callers pass the key to the write method and can read it from an `AIDesignerApiError`.
+
+The Agent URL uses HTTPS. A loopback HTTP URL is supported with an `aid_test_` key for the mock. The default deadlines are 30 seconds for an API request and 120 seconds for an image download. Set `AIDESIGNER_REQUEST_TIMEOUT_MS` or `AIDESIGNER_DOWNLOAD_TIMEOUT_MS` to adjust them. SDK clients can use `requestTimeoutMs` and `downloadTimeoutMs`, and direct SDK requests and downloads accept an `AbortSignal`. CLI image downloads are streamed and limited to 40 MiB.
 
 ## Run the local MCP server
 
@@ -133,7 +138,7 @@ Then restart or reload the client. In Codex, ask it to use `$aidesigner-workflow
 
 ## Try the mock server without hosted credentials
 
-The mock server is useful for client and agent integration tests. It accepts keys beginning with `aid_test_` and implements the account and image-generation paths used by the public client:
+The mock server accepts keys beginning with `aid_test_`. It implements the account, image submission, polling and download, video and ecommerce project creation and lookup, and direct upload and verification. Other routes return `404`.
 
 ```bash
 npm run build
@@ -149,7 +154,7 @@ node packages/cli/dist/index.js account
 node packages/cli/dist/index.js image generate --input examples/image-request.json
 ```
 
-The mock returns placeholder URLs and does not call an image provider.
+The mock uses a local example image. Run `npm test` to exercise the compiled CLI, SDK, and stdio MCP against loopback fixtures.
 
 ## Public workflow invariants
 

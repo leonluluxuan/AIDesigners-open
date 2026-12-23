@@ -27,6 +27,10 @@ export AIDESIGNER_BASE_URL=https://aidesigners.art
 node packages/cli/dist/index.js account
 ```
 
+每次新生成分配一个 UUID 并通过 `--idempotency` 传入。网络中断或超时后，用同一个键和原输入重试。CLI 会在发请求前把键写到 stderr。MCP 使用 `idempotencyKey`，SDK 在写方法中传入同一个键。
+
+托管服务地址使用 HTTPS。本地 Mock 可以用回环 HTTP 和 `aid_test_` 测试键。普通请求和下载的默认时限分别为 30 秒和 120 秒，可通过 `AIDESIGNER_REQUEST_TIMEOUT_MS` 和 `AIDESIGNER_DOWNLOAD_TIMEOUT_MS` 调整。CLI 流式下载图片，单次上限 40 MiB。
+
 ### Independent mode
 
 通过 `packages/workflow-types` 和 `provider-adapters/` 中的公开接口，接入你自己的模型、存储、任务队列和媒体处理服务。独立实现遵循公开工作流，但不会获得 AIDesigner 的私有 prompt、模型路由和调优，因此不保证生成结果完全一致。

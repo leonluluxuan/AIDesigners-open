@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { AIDesignerApiError, AIDesignerClient } from "@aidesigner/api-client";
+import { AIDesignerApiError, AIDesignerClient, resolveIdempotencyKey } from "@aidesigner/api-client";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -8,7 +8,7 @@ type JsonObject = Record<string, unknown>;
 type ToolDefinition = {
   name: string;
   description: string;
-  inputSchema: JsonObject;
+  inputSchema: ReturnType<typeof objectSchema>;
   call: (input: JsonObject) => Promise<unknown>;
 };
 
@@ -21,7 +21,7 @@ const objectSchema = (properties: JsonObject, required: string[] = []) => ({
 const string = (description: string) => ({ type: "string", description });
 
 const client = new AIDesignerClient();
-const idempotency = (input: JsonObject) => typeof input.idempotencyKey === "string" ? input.idempotencyKey : crypto.randomUUID();
+const idempotency = (input: JsonObject) => input.idempotencyKey as string;
 const body = (input: JsonObject, omitted: string[] = []) => Object.fromEntries(Object.entries(input).filter(([key]) => !omitted.includes(key)));
 const post = (path: string, input: JsonObject) => client.request("POST", path, { body: body(input, ["idempotencyKey"]), idempotencyKey: idempotency(input) });
 const patch = (path: string, input: JsonObject) => client.request("PATCH", path, { body: body(input, ["idempotencyKey"]), idempotencyKey: idempotency(input) });
@@ -47,22 +47,22 @@ const tools: ToolDefinition[] = [
   },
   {
     name: "asset_upload_init",
-    description: "Create a short-lived direct-upload intent for a video or ecommerce asset. Upload bytes to the returned URL, then call asset_upload_complete.",
+    description: "Create or refresh a direct-upload intent for a video or ecommerce asset. Reuse the original key and arguments when the URL expires. If the asset is already uploaded, call asset_upload_complete.",
     inputSchema: objectSchema({ domain: { type: "string", enum: ["video", "ecommerce"] }, filename: string("Original filename."), mimeType: string("Declared MIME type."), declaredBytes: { type: "integer", minimum: 1 }, projectId: string("Required when attaching a video asset to an existing project."), assetType: string("Video role such as source_video, product_image, model_image, or scene_image."), variantSlot: { type: "integer", minimum: 1 }, idempotencyKey: string("Stable retry key.") }, ["domain", "filename", "mimeType", "declaredBytes"]),
     call: (input) => input.domain === "video"
       ? post("video/assets/uploads", body(input, ["domain"]))
-      : post("ecommerce/assets/uploads", {
-          filename: input.filename,
-          contentType: input.mimeType,
-          bytes: input.declaredBytes,
-          idempotencyKey: input.idempotencyKey,
-        }),
+      : client.initUpload({
+          domain: "ecommerce",
+          filename: input.filename as string,
+          mimeType: input.mimeType as string,
+          declaredBytes: input.declaredBytes as number,
+        }, idempotency(input)),
   },
   {
     name: "asset_upload_complete",
     description: "Verify and complete a previously initialized direct upload.",
     inputSchema: objectSchema({ domain: { type: "string", enum: ["video", "ecommerce"] }, assetId: string("Asset ID returned by asset_upload_init."), idempotencyKey: string("Stable retry key.") }, ["domain", "assetId"]),
-    call: (input) => post(`${input.domain === "video" ? "video" : "ecommerce"}/assets/${encodeURIComponent(String(input.assetId))}/complete`, body(input, ["domain", "assetId"])),
+    call: (input) => client.completeUpload(input.domain === "video" ? "video" : "ecommerce", String(input.assetId), idempotency(input)),
   },
   {
     name: "video_create_project",
@@ -180,14 +180,22 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const tool = tools.find((candidate) => candidate.name === request.params.name);
   if (!tool) return { content: [{ type: "text", text: `Unknown tool: ${request.params.name}` }], isError: true };
+  const input = { ...request.params.arguments } as JsonObject;
+  let key: string | undefined;
   try {
-    const result = await tool.call((request.params.arguments ?? {}) as JsonObject);
+    if ("idempotencyKey" in tool.inputSchema.properties) {
+      const requestedKey = input.idempotencyKey;
+      if (requestedKey !== undefined && typeof requestedKey !== "string") throw new Error("idempotencyKey must be a string.");
+      key = resolveIdempotencyKey(requestedKey);
+      input.idempotencyKey = key;
+    }
+    const result = await tool.call(input);
     return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
   } catch (error) {
     const payload = error instanceof AIDesignerApiError
       ? { code: error.code, message: error.message, status: error.status, retryAfterSeconds: error.retryAfterSeconds }
       : { code: "AIDESIGNER_MCP_FAILED", message: error instanceof Error ? error.message : String(error) };
-    return { content: [{ type: "text", text: JSON.stringify({ error: payload }, null, 2) }], isError: true };
+    return { content: [{ type: "text", text: JSON.stringify({ error: { ...payload, idempotencyKey: key } }, null, 2) }], isError: true };
   }
 });
 

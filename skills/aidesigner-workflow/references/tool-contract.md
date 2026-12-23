@@ -7,7 +7,7 @@
 | `account_get` | credits and capability summary |
 | `image_generate` | submitted image task IDs |
 | `image_status` | status, progress, public result URLs |
-| `asset_upload_init` | short-lived direct-upload URL and required headers |
+| `asset_upload_init` | direct-upload URL, signature deadline, and required headers, or current asset status |
 | `asset_upload_complete` | verified project-owned asset |
 | `video_create_project` | project ID and initial state |
 | `video_add_source_link` | verified source asset |
@@ -27,11 +27,11 @@
 | `ecommerce_generate_batch` | durable batch acceptance |
 | `try_on_generate` | try-on batch result or jobs |
 
-For an upload, send the exact local file bytes to the returned URL with the returned headers, then call `asset_upload_complete`. Treat the upload URL as short-lived secret-bearing transport state: do not put it in a plan, commit, log, or durable project record.
+Send the exact local file bytes to the upload URL with the returned upload headers. Call `asset_upload_complete` afterward. If the upload result is unclear, call complete first. After an expired signature, repeat initialization with the same key and arguments to get a new URL for the same asset. `uploadUrlExpiresAt` is the signature deadline and `expiresAt` is the asset lifetime. For status `uploaded`, proceed to complete. For status `verified`, use the existing asset. If the asset itself expired, initialize a fresh upload. Keep the signed URL out of plans, commits, logs, and project records.
 
 ## Idempotency
 
-Use one stable idempotency key for retries of the same logical JSON mutation. Hosted mode retains the sanitized public response for 24 hours. Generate a new key when the user changes the requested operation, and never reuse one key for different request bodies.
+For each new paid operation, generate a UUID before the first call and retain it with the original arguments. On a network error or timeout, reuse the same key and arguments. For workflows with a `batchId`, retain that ID too. If the API reports that the original request is in progress, respect `Retry-After` and check the original task status when its ID is available. Retain the original operation details for the documented 24-hour replay window. A new request that the user intends to submit gets a new key.
 
 ## Errors
 

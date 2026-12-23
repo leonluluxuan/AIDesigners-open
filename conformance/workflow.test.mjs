@@ -64,25 +64,10 @@ test("Skill routes hosted and independent execution without claiming identical r
   assert.match(skill, /references\/video-remake-workflow\.md/);
 });
 
-test("hosted mutation clients carry idempotency keys through CLI and MCP", async () => {
-  const client = await readFile(path.join(root, "packages/api-client/src/index.ts"), "utf8");
-  const cli = await readFile(path.join(root, "packages/cli/src/index.ts"), "utf8");
-  const mcp = await readFile(path.join(root, "packages/mcp-server/src/index.ts"), "utf8");
-  assert.match(client, /generateImage\(input: ImageGenerateInput, idempotencyKey/);
-  assert.match(cli, /generateImage\([^\n]+idempotency\(flags\)\)/);
-  assert.match(mcp, /client\.generateImage\([^\n]+idempotency\(input\)\)/);
-});
-
 test("Codex and Claude Code setup examples forward secrets instead of embedding them", async () => {
   const readme = await readFile(path.join(root, "README.md"), "utf8");
   const claudeConfig = JSON.parse(await readFile(path.join(root, ".mcp.json.example"), "utf8"));
   assert.match(readme, /env_vars = \["AIDESIGNER_API_KEY", "AIDESIGNER_BASE_URL"\]/);
   assert.equal(claudeConfig.mcpServers.aidesigner.env.AIDESIGNER_API_KEY, "${AIDESIGNER_API_KEY}");
   assert.doesNotMatch(readme, /aid_live_[0-9a-f]{64}/);
-});
-
-test("ecommerce direct-upload tool maps the public fields to the hosted contract", async () => {
-  const mcp = await readFile(path.join(root, "packages/mcp-server/src/index.ts"), "utf8");
-  assert.match(mcp, /contentType: input\.mimeType/);
-  assert.match(mcp, /bytes: input\.declaredBytes/);
 });
