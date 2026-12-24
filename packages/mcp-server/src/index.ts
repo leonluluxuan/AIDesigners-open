@@ -170,8 +170,15 @@ const tools: ToolDefinition[] = [
   },
   {
     name: "ecommerce_create_project",
-    description: "Create an ecommerce image project from product references, facts, modules, and exact copy.",
-    inputSchema: objectSchema({ project: { type: "object", additionalProperties: true }, idempotencyKey: string("Stable retry key.") }, ["project"]),
+    description: "Read workflow_capabilities first. Default manual. Use external with one designPlan.creatives entry per module for agent direction without a hosted planning charge. Only ai (required for A+) needs a separate paid plan.",
+    inputSchema: objectSchema({ project: { type: "object", additionalProperties: true, properties: {
+      workflow:{type:"string",enum:["a_plus","marketing","product_set","single"]},
+      planningMode:{type:"string",enum:["manual","ai","external"]},
+      design:{type:"object",description:"Use ecommerce.planning.designOptions IDs. Optional noText boolean and brandColor #RRGGBB."},
+      designPlan:{type:"object",properties:{audience:string("Target buyer"),visualSystem:string("Shared visual rules"),
+        creatives:{type:"array",items:objectSchema({moduleId:string("Selected module ID"),direction:string("Visual direction only"),
+          headline:string("Exact title"),benefit:string("Supported benefit"),cta:string("Approved CTA"),offer:string("Confirmed terms")},["moduleId","direction"])}}}
+    } }, idempotencyKey: string("Stable retry key.") }, ["project"]),
     call: (input) => client.createEcommerceProject(input.project, idempotency(input)),
   },
   {
@@ -182,19 +189,19 @@ const tools: ToolDefinition[] = [
   },
   {
     name: "ecommerce_generate_plan",
-    description: "Start asynchronous evidence-based A+ module planning.",
+    description: "Start paid AI planning once per AI project after approval. Never call for manual or external.",
     inputSchema: objectSchema({ projectId: string("Ecommerce project ID."), idempotencyKey: string("Stable retry key.") }, ["projectId"]),
     call: (input) => post(`ecommerce/projects/${encodeURIComponent(String(input.projectId))}/plan`, body(input, ["projectId"])),
   },
   {
     name: "ecommerce_update_plan",
-    description: "Update a draft A+ plan while preserving evidence and module contracts.",
+    description: "Edit the hosted draft. Send project.blueprint for A+ or project.designPlan for other AI workflows in blueprint.",
     inputSchema: objectSchema({ projectId: string("Ecommerce project ID."), blueprint: { type: "object", additionalProperties: true }, idempotencyKey: string("Stable retry key.") }, ["projectId", "blueprint"]),
     call: (input) => patch(`ecommerce/projects/${encodeURIComponent(String(input.projectId))}/plan`, body(input, ["projectId"])),
   },
   {
     name: "ecommerce_confirm_plan",
-    description: "Confirm an A+ plan before any final module images are generated.",
+    description: "Confirm a reviewed hosted AI plan before batch generation.",
     inputSchema: objectSchema({ projectId: string("Ecommerce project ID."), idempotencyKey: string("Stable retry key.") }, ["projectId"]),
     call: (input) => post(`ecommerce/projects/${encodeURIComponent(String(input.projectId))}/plan/confirm`, body(input, ["projectId"])),
   },

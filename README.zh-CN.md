@@ -19,6 +19,20 @@
 
 例如可以让助手“先检查我的账号能用哪些模板，给旅行杯做两步教程。先展示步骤和费用，等我确认再生成”。详细参数参见[视频工作流](skills/aidesigner-workflow/references/video-projects.md)和[工具清单](skills/aidesigner-workflow/references/tool-contract.md)。
 
+## 电商海报怎么接入
+
+先按下方步骤构建并配置，再运行 `node packages/cli/dist/index.js ecommerce options` 查询可用版位和策划费。可在[网页工作台](https://aidesigners.art/image?mode=ecommerce&workflow=marketing)体验同一套设计选项。
+
+| 使用场景 | 项目参数 | 站内策划费 |
+|---|---|---|
+| 用户自行选风格、镜头和文案 | 商品套图、单图与营销图默认 `manual` | 0 |
+| Agent 已做好每张图的设计 | 选择 `external`，按[示例](examples/ecommerce-external.json)传完整方案 | 0 |
+| 需要站内生成并审阅方案 | 选择 `ai`，A+ 固定使用此模式 | 每次提交新方案 3 积分 |
+
+创建项目不扣策划费，出图单独计费。示例一次选了方图、竖屏和横幅，默认模型每张 4 积分，外部方案共 12 分。若改由站内策划，移除 `designPlan` 后选择 `ai`，同样三张共 15 分。下单前以账号查询的实时价格为准。
+
+[开发者指南](DEVELOPER.md)包含本地验证、素材上传、CLI 和 MCP 调用顺序、幂等重试与排错。如何用 Agent 确定卖点、版式与文字，见[策划指南](skills/aidesigner-workflow/references/campaign-design.md)。
+
 ## 两种使用方式
 
 ### Hosted mode

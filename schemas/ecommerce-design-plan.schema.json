@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aidesigners.art/schemas/ecommerce-design-plan.schema.json",
+  "title": "External campaign plan",
+  "type": "object",
+  "required": ["creatives"],
+  "additionalProperties": false,
+  "properties": {
+    "audience": {"type":"string","maxLength":400},
+    "visualSystem": {"type":"string","maxLength":1200},
+    "creatives": {
+      "type": "array", "minItems":1, "maxItems":8,
+      "items": {
+        "type":"object", "required":["moduleId","direction"], "additionalProperties":false,
+        "properties": {
+          "moduleId":{"type":"string","minLength":1},
+          "direction":{"type":"string","minLength":1,"maxLength":1200},
+          "headline":{"type":"string","maxLength":240},
+          "benefit":{"type":"string","maxLength":480},
+          "offer":{"type":"string","maxLength":200},
+          "cta":{"type":"string","maxLength":100}
+        }
+      }
+    }
+  }
+}

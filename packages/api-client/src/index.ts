@@ -1,3 +1,5 @@
+import { checkDesignInput } from "./ecommerce.js";
+export * from "./ecommerce.js";
 import { operationRequest, type Operation } from "./operations.js";
 export { operations, type Operation } from "./operations.js";
 import type { AccountSummary, ImageGenerateInput } from "@aidesigner/workflow-types";
@@ -192,7 +194,10 @@ export class AIDesignerClient {
   }
   getVideoProject(projectId: string) { return this.request("GET", `video/projects/${encodeURIComponent(projectId)}`); }
   listEcommerceProjects() { return this.request("GET", "ecommerce/projects"); }
-  createEcommerceProject(input: unknown, idempotencyKey: string = crypto.randomUUID()) {
+  async createEcommerceProject(input: unknown, idempotencyKey: string = crypto.randomUUID()) {
+    if (input && typeof input === "object" && ("planningMode" in input || "design" in input || "designPlan" in input)) {
+      checkDesignInput(input, await this.request("GET","capabilities"));
+    }
     return this.request("POST", "ecommerce/projects", { body: input, idempotencyKey });
   }
   getEcommerceProject(projectId: string) { return this.request("GET", `ecommerce/projects/${encodeURIComponent(projectId)}`); }

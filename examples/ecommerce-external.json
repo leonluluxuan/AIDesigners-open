@@ -1,0 +1,17 @@
+{
+  "workflow":"marketing", "planningMode":"external",
+  "productAssetIds":["REPLACE_WITH_VERIFIED_ASSET_ID"],
+  "platform":"shopify", "productName":"Arc bottle", "language":"en-US",
+  "imageModel":"gpt-image-2.6", "dimensionProfile":"custom_square",
+  "selectedModuleIds":["marketing-01","marketing-02","marketing-03"],
+  "design":{"industry":"outdoor","style":"daylight","objective":"launch","brandColor":"#425943"},
+  "designPlan":{
+    "audience":"City commuters",
+    "visualSystem":"Pale stone surface, soft morning light from left. Restrained geometric typography.",
+    "creatives":[
+      {"moduleId":"marketing-01","direction":"Square. Full bottle on the right. Put copy on the left.","headline":"Meet Arc","cta":"Explore"},
+      {"moduleId":"marketing-02","direction":"Vertical. Center the bottle below the title. Keep top and bottom edges clear.","headline":"Meet Arc","cta":"Explore"},
+      {"moduleId":"marketing-03","direction":"Wide. Bottle on right third, open space for the site's own button below the title.","headline":"Meet Arc"}
+    ]
+  }
+}

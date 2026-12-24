@@ -18,7 +18,7 @@ Virtual try-on uses the same evidence rules but assigns separate model and produ
 
 ## Hosted options
 
-Read ecommerce from workflow_capabilities. Reuse ecommerce_list_projects for history. Select the matching workflow and dimension profile, upload product assets, and use the module IDs returned for that workflow. product_set, single and marketing go from project creation to review and approved batch submission without an A+ plan. Keep batchId stable for retries.
+Read ecommerce from workflow_capabilities. Reuse ecommerce_list_projects for history. Select the matching workflow and dimension profile, upload product assets, and use the module IDs returned for that workflow. For product_set, single and marketing use manual by default. Read [the design guide](campaign-design.md) to plan externally or use optional hosted AI. Never add paid planning without explicit opt-in. A+ always uses the hosted planner. Keep batchId stable for retries.
 
 ## A+ planning
 

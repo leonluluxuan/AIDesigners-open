@@ -88,6 +88,7 @@ Usage:
   aidesigner video create --input project.json
   aidesigner video get PROJECT_ID
   aidesigner video action ACTION ID [--input body.json]
+  aidesigner ecommerce options
   aidesigner ecommerce list
   aidesigner ecommerce create --input project.json
   aidesigner ecommerce get PROJECT_ID
@@ -103,6 +104,9 @@ Video actions:
 
 Ecommerce actions:
   plan, plan-update, confirm, generate, try-on
+  planningMode defaults to manual. Use external with designPlan to supply your own
+  creatives. Only ai (mandatory for A+) uses paid plan, plan-update and confirm.
+  Inspect options before authorizing plan and generation charges.
 
 For write commands, the idempotency key is printed to stderr before the request.
 To retry the same operation, pass --idempotency KEY and the original input.
@@ -164,6 +168,7 @@ async function main() {
       ? await client.request(target[0], target[1])
       : await client.request(target[0], target[1], { body, idempotencyKey: idempotency(flags) });
   } else if (domain === "ecommerce" && command === "list") result = await client.listEcommerceProjects();
+  else if (domain === "ecommerce" && command === "options") result = (await client.request<{ecommerce:unknown}>("GET","capabilities")).ecommerce;
   else if (domain === "ecommerce" && command === "create") result = await client.createEcommerceProject(await input(flags), idempotency(flags));
   else if (domain === "ecommerce" && command === "get" && id) result = await client.getEcommerceProject(id);
   else if (domain === "ecommerce" && command === "action" && positionals[2] && positionals[3]) {

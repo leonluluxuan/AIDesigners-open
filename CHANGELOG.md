@@ -6,6 +6,8 @@ The format follows the principles of [Keep a Changelog](https://keepachangelog.c
 
 ## Unreleased
 
+- Add ecommerce planning v1 to the SDK, CLI, MCP, workflow Skill and local mock. Support agent-directed campaigns, optional hosted plans and mandatory A+ review. Include a [developer guide](DEVELOPER.md) and [three-placement example](examples/ecommerce-external.json).
+
 - Align MCP model fields and Skill guidance with live one-click storyboard inputs, template resolutions, early Pro depth capture and Canvas frame ordering.
 
 - Add runtime capability lookup, four script presets, discovery, Pro operations, Lite copy compilation, project and asset tools, canvas video and reference image transfer.

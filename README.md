@@ -24,6 +24,18 @@ Run `node packages/cli/dist/index.js workflow workflow_capabilities` or use the 
 
 The CLI lists shared operations with `help`. Use `workflow NAME --input args.json` or `client.workflow(name, args, operationKey)` for shared SDK operations. Use the existing image, video and ecommerce commands for the other actions.
 
+## Ecommerce art direction
+
+Use the [campaign guide](skills/aidesigner-workflow/references/campaign-design.md) to turn product evidence into a shot list. Run `node packages/cli/dist/index.js ecommerce options` after setup. Check the live module IDs and planning price before quoting a job.
+
+| What the user needs | Project input | Hosted planning fee |
+|---|---|---|
+| A product set, a single image or marketing posters with their own choices | Omit `planningMode` or use `manual` with optional design settings | None |
+| An agent that writes copy and directs each layout | Use `external` with one creative per module in [this request](examples/ecommerce-external.json) | None |
+| A hosted draft to review before rendering | Select `ai` and request a plan after approval. A+ always uses this route. | Once per submitted plan |
+
+Rendering is billed separately. The example creates a square, a vertical ad and a wide banner for the same product. At 4 credits per image, those three external designs cost 12 credits to render. See the [developer guide](DEVELOPER.md) for a local walkthrough, upload sequence, editable fields, confirmation and retry rules.
+
 ## Execution modes
 
 ### Hosted mode
@@ -79,7 +91,9 @@ node packages/cli/dist/index.js account
 node packages/cli/dist/index.js image generate --input examples/image-request.json --idempotency "$OPERATION_KEY"
 node packages/cli/dist/index.js image status TASK_ID
 node packages/cli/dist/index.js video create --input examples/video-remake-plan.json
-node packages/cli/dist/index.js ecommerce create --input examples/ecommerce-module-plan.json
+node packages/cli/dist/index.js ecommerce options
+# Substitute your verified asset ID before creating a project.
+node packages/cli/dist/index.js ecommerce create --input examples/ecommerce-external.json
 ```
 
 For a full command list:

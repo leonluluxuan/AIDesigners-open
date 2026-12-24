@@ -95,6 +95,10 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   }
 
   const route = path.slice(prefix.length);
+  if (method === "GET" && route === "capabilities") {
+    return json(response,200,{ecommerce:{planning:{version:1,defaultMode:"manual",planCredits:3,
+      requiredAi:["a_plus"], optionalAi:["product_set","single","marketing"], modes:["manual","external","ai"]}}});
+  }
   if (method === "GET" && route === "account") {
     return json(response, 200, { accountId: "mock-account", workflowVersion: version, membership: { credits: { total: credits }, capabilities: { supportsBatch: true } } });
   }
@@ -181,7 +185,7 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   }
 
   if (isProjectCreate) {
-    const value = { id: crypto.randomUUID(), domain: project[1]! };
+    const value = { ...(project[1]==="ecommerce" ? {planningMode:body.planningMode ?? (body.workflow==="a_plus"?"ai":"manual"),design:body.design,designPlan:body.designPlan}:{}), id: crypto.randomUUID(), domain: project[1]! };
     projects.set(value.id, value);
     return write(201, { project: value });
   }
