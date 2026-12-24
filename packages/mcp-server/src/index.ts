@@ -107,7 +107,7 @@ const tools: ToolDefinition[] = [
   },
   {
     name: "video_create_project",
-    description: "Create a remake or one-click project. Read workflow_capabilities for models and matching creativeType. Use scriptPreset version 1 and two ordered steps for follow_steps.",
+    description: "Create a remake or one-click project. Read workflow_capabilities for models and matching creativeType. Use scriptPreset version 1 and two ordered steps for follow_steps. For approved_storyboard_first_last_frames, review both endpoint cells of each unit before confirmation.",
     inputSchema: objectSchema({ project: projectSchema, idempotencyKey: string("Stable retry key.") }, ["project"]),
     call: (input) => client.createVideoProject(input.project, idempotency(input)),
   },
@@ -155,7 +155,7 @@ const tools: ToolDefinition[] = [
   },
   {
     name: "video_generate",
-    description: "Submit final asynchronous video generation for a confirmed variant or one approved unit.",
+    description: "Submit final asynchronous video generation for a confirmed variant or one approved unit. For kling_4_5_preview in one-click, the server extracts first and last frames from each approved grid.",
     inputSchema: objectSchema({ variantId: string("Video variant ID."), unitId: string("Optional timeline unit ID."), idempotencyKey: string("Stable retry key.") }, ["variantId"]),
     call: (input) => post(`video/variants/${encodeURIComponent(String(input.variantId))}/videos`, body(input, ["variantId"])),
   },

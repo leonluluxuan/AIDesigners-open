@@ -25,7 +25,7 @@ If neither hosted tools nor independent adapters are available, produce a struct
 
 ## Route by task
 
-- For hosted work, check `workflow_capabilities` for enabled models, presets, prices and eligible discovery options. For one-click video, TikTok Shop discovery, Lite, Pro, or canvas video, read [references/video-projects.md](references/video-projects.md) first. Select the matching flow before calling paid tools.
+- For hosted work, check `workflow_capabilities` (including workflow flags, `supportedResolutions`, `supportsScriptPreset` and `oneClickInput`) for enabled models, presets, prices and eligible discovery options. For one-click video, TikTok Shop discovery, Lite, Pro, or canvas video, read [references/video-projects.md](references/video-projects.md) first. Select the matching flow before calling paid tools.
 
 - For general image creation or reference-guided editing, read [references/image-workflow.md](references/image-workflow.md).
 - For Lite source-video analysis, storyboard, copy replacement, or final video, read [references/video-remake-workflow.md](references/video-remake-workflow.md).

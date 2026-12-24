@@ -23,12 +23,18 @@ const preset = {
   if: { properties: { id: { const: "follow_steps" } } },
   then: { required: ["steps"] },
 };
+const modelSelection = {
+  targetModel: { ...text, description: "Live videoModels[].id. Check workflows for the requested mode and supportsScriptPreset for templates." },
+  outputResolution: { ...text, description: "Choose from the selected model's supportedResolutions, including 360p only where listed." }
+};
 export const projectSchema = {
   type: "object", additionalProperties: true,
   properties: {
     creationMode: choices("one_click", "remake"), remakeTier: choices("lite", "pro"),
     productName: text, targetLanguage: text, sellingPoints: { type: "array", items: text },
-    imageModel: text, targetModel: text, outputResolution: text, targetDurationSec: { type: "integer" },
+    imageModel: { ...text, description: "Storyboard imageModels[].id. Check supportsScriptPreset for templates." },
+    ...modelSelection, aspectRatio: text,
+    targetDurationSec: { type: "integer", description: "Use oneClickDuration for one-click projects. Templates additionally require 10 or 15 seconds." },
     creativeType: choices("unboxing", "closeup", "usage", "spoken", "before_after"),
     scriptPreset: { anyOf: [preset, { type: "null" }] }
   }
@@ -42,14 +48,14 @@ const filters = {
 };
 
 const definitions: Record<Operation, [string, Fields, string[]]> = {
-  workflow_capabilities: ["Read live models, one-click presets, ecommerce modules, Pro availability and eligible TikTok Shop options and prices.", {}, []],
+  workflow_capabilities: ["Read live models, one-click presets, ecommerce modules, Pro availability and eligible TikTok Shop options and prices. Check oneClickInput for how the selected model uses the approved storyboard.", {}, []],
   video_list_projects: ["List recent video projects for this user.", {}, []],
   ecommerce_list_projects: ["List this user's ecommerce projects.", {}, []],
   video_update_project: ["Update a draft project. Pass editable fields in changes. Set scriptPreset to null to clear.", {
     ...project, changes: projectSchema
   }, ["projectId", "changes"]],
   video_update_settings: ["Change model, ratio, resolution or subtitle settings. Review again before confirming.", {
-    variantId: text, expectedVersion: { type: "integer" }, targetModel: text, outputResolution: text,
+    variantId: text, expectedVersion: { type: "integer" }, ...modelSelection,
     ...settings, subtitleRiskAcknowledged: flag
   }, ["variantId", "expectedVersion"]],
   video_compile_copy: ["Compile Lite copy after visual analysis and frame extraction. Regeneration can cost credits.", {
@@ -62,9 +68,9 @@ const definitions: Record<Operation, [string, Fields, string[]]> = {
     pastMonth: text, refresh: flag, confirmed
   }, ["market", "mode", "pricingVersion", "confirmed"]],
   video_discovery_status: ["Poll an owned discovery job. Return candidates, never start a new paid search.", job, ["jobId"]],
-  video_depth_capture: ["Start standalone depth capture. Pro preparation already includes capture. Poll job_status with depth.", project, ["projectId"]],
+  video_depth_capture: ["Start approved depth capture after attaching the source, including while preparing Pro references. Poll job_status with depth. Skip this call if Pro preparation already started.", project, ["projectId"]],
   video_clone_pro: ["Copy an existing Pro project into a new draft.", project, ["projectId"]],
-  video_pro_prepare: ["Prepare Pro motion and optionally rewrite source copy. Only send productAssetIds when rewriting. Poll job_status with pro-preparation.", {
+  video_pro_prepare: ["Prepare Pro motion and optionally rewrite source copy. Reuses eligible depth capture for the same source. Only send productAssetIds when rewriting. Poll job_status with pro-preparation.", {
     ...project, rewriteSourceCopy: flag, productAssetIds: list(3)
   }, ["projectId", "rewriteSourceCopy"]],
   video_pro_update_copy: ["Edit the rewritten script on a Pro preparation with rewriting enabled.", {
@@ -73,7 +79,7 @@ const definitions: Record<Operation, [string, Fields, string[]]> = {
   video_pro_generate: ["Generate from a completed Pro preparation after review. Use a Pro model from workflow_capabilities.", {
     ...preparation, modelId: text, resolution: text, ...settings, referenceAssetIds: list(20), confirmed
   }, ["preparationId", "modelId", "confirmed"]],
-  canvas_video_generate: ["Submit a canvas video from a user prompt and optional verified reference images after approval.", {
+  canvas_video_generate: ["Submit a canvas video from a user prompt and optional verified reference images after approval. For kling_4_5_preview, pass zero images for text or one first frame followed by an optional last frame.", {
     prompt: text, modelId: text, duration: { type: "integer", minimum: 1 },
     aspectRatio: text, resolution: text, referenceImageUrls: { type: "array", items: text }, confirmed
   }, ["prompt", "modelId", "duration", "confirmed"]],

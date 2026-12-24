@@ -6,6 +6,8 @@ The format follows the principles of [Keep a Changelog](https://keepachangelog.c
 
 ## Unreleased
 
+- Align MCP model fields and Skill guidance with live one-click storyboard inputs, template resolutions, early Pro depth capture and Canvas frame ordering.
+
 - Add runtime capability lookup, four script presets, discovery, Pro operations, Lite copy compilation, project and asset tools, canvas video and reference image transfer.
 - Verify workflow arguments before dispatch and cover client routes with local stdio integration tests.
 

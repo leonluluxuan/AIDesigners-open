@@ -247,13 +247,15 @@ test("CLI bounds streamed downloads, cleans temporary files and preserves existi
 });
 
 test("stdio workflow catalog, templates, Pro, discovery and downloads match hosted routes", async (t) => {
+  const catalog = { videoModels: [{ id: "kling_4_5_preview", workflows: { oneClick: true, liteRemake: false, proRemake: false, canvas: true },
+    oneClickInput: "approved_storyboard_first_last_frames", supportsScriptPreset: true, supportedResolutions: ["480p", "1080p"] }] };
   const requests = [];
   const url = await localServer(t, async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
     requests.push([req.method, req.url, raw ? JSON.parse(raw) : undefined, req.headers["idempotency-key"]]);
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ok: true }));
+    res.end(JSON.stringify(req.url === "/api/agent/v1/capabilities" ? catalog : { ok: true }));
   });
   const mcp = new Client({ name: "workflow-conformance", version: "1" });
   t.after(() => mcp.close());
@@ -269,6 +271,8 @@ test("stdio workflow catalog, templates, Pro, discovery and downloads match host
   const idempotencyKey = "operation-123456";
   const cases = [
     ["workflow_capabilities", {}, "GET", "capabilities"],
+    ["video_update_settings", { variantId: "v", expectedVersion: 3, targetModel: "omni_flash_components", outputResolution: "360p" },
+      "PATCH", "video/variants/v", { expectedVersion: 3, targetModel: "omni_flash_components", outputResolution: "360p" }],
     ["video_list_projects", {}, "GET", "video/projects"],
     ["ecommerce_list_projects", {}, "GET", "ecommerce/projects"],
     ["video_discovery_status", { jobId: "j" }, "GET", "video/discovery-jobs/j"],
@@ -291,12 +295,14 @@ test("stdio workflow catalog, templates, Pro, discovery and downloads match host
   for (const [name, args, method, path, body] of cases) {
     const result = await runTool(name, method === "GET" ? args : { ...args, idempotencyKey });
     assert.ok(!result.isError, name + JSON.stringify(result.content));
+    if (name === "workflow_capabilities") assert.deepEqual(JSON.parse(result.content[0].text), catalog);
     assert.deepEqual(requests.pop(), [method, "/api/agent/v1/" + path, body, method === "GET" ? undefined : idempotencyKey]);
   }
   for (const [id, creativeType] of [["detail_trace", "closeup"], ["one_moment", "usage"], ["follow_steps", "usage"], ["show_one_reason", "spoken"]]) {
     const scriptPreset = { version: 1, id };
     if (id === "follow_steps") scriptPreset.steps = ["Open", "Pour"];
-    const project = { creationMode: "one_click", creativeType, scriptPreset };
+    const project = { creationMode: "one_click", creativeType, scriptPreset, targetModel: "kling_4_5_preview",
+      imageModel: "gpt-image-2.6", outputResolution: "1080p", targetDurationSec: 10, aspectRatio: "9:16" };
     assert.ok(!(await runTool("video_create_project", { project, idempotencyKey })).isError);
     assert.deepEqual(requests.pop()[2], project);
   }
@@ -305,7 +311,7 @@ test("stdio workflow catalog, templates, Pro, discovery and downloads match host
   assert.ok((await runTool("asset_download", { domain: "video", assetId: ".." })).isError);
   assert.deepEqual(requests, []);
   const result = await cli(["workflow", "workflow_capabilities"], { AIDESIGNER_BASE_URL: url });
-  assert.equal(JSON.parse(result.stdout).ok, true);
+  assert.deepEqual(JSON.parse(result.stdout), catalog);
 });
 
 test("reference image transfer uses multipart and bounded MCP image content", async (t) => {
